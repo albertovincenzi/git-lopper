@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] - 2026-12-03
+
+### Changed
+
+- A progress bar runs at the top of the screen while a scan or the measure of the sizes
+  runs. The screen stays visible during a scan, and a glint moves along the bar.
+- The home screen has a bar that shows the three groups in proportion.
+
 ## [2.3.0] - 2026-11-24
 
 ### Changed
@@ -80,6 +88,7 @@ Version 1 was a bash script. Version 2 is a rewrite in Go.
 - Go unit tests, bats end-to-end tests on real throwaway repositories, CI on Ubuntu
   and macOS.
 
+[2.4.0]: https://github.com/albertovincenzi/git-lopper/releases/tag/v2.4.0
 [2.3.0]: https://github.com/albertovincenzi/git-lopper/releases/tag/v2.3.0
 [2.2.0]: https://github.com/albertovincenzi/git-lopper/releases/tag/v2.2.0
 [2.1.0]: https://github.com/albertovincenzi/git-lopper/releases/tag/v2.1.0
