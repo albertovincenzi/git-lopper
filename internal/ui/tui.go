@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"time"
 
 	"charm.land/bubbles/v2/spinner"
 	"charm.land/bubbles/v2/viewport"
@@ -51,7 +52,9 @@ type Model struct {
 	sizes   map[string]int64 // size on disk by path, measured in the background
 	sizeGen int
 	sizeCh  chan tea.Msg
-	sized   int // measured so far, of sizeAll
+	sized   int  // measured so far, of sizeAll
+	frame   int  // animation step of the progress bar
+	ticking bool // a tick is on its way
 	sizeAll int
 
 	task, detail string // the busy or page title, and what the busy task does
@@ -143,6 +146,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.spin, cmd = m.spin.Update(msg)
 			return m, cmd
 		}
+	case tickMsg:
+		m.frame++
+		if m.strip(m.look, m.width) != "" {
+			return m, tick()
+		}
+		m.ticking = false
 	case sizeMsg:
 		if msg.gen != m.sizeGen {
 			return m, nil // from the scan before this one
@@ -439,7 +448,23 @@ func (m *Model) startSizing() tea.Cmd {
 	ch := make(chan tea.Msg, len(paths)) // never blocks: the measures of an old scan end on their own
 	m.sizeCh = ch
 	go lopper.DiskSizes(paths, func(p string, n int64) { ch <- sizeMsg{gen, p, n} })
-	return wait(ch)
+	return tea.Batch(wait(ch), m.startTick())
+}
+
+// tickMsg moves the shine of the progress bar.
+type tickMsg struct{}
+
+func tick() tea.Cmd {
+	return tea.Tick(70*time.Millisecond, func(time.Time) tea.Msg { return tickMsg{} })
+}
+
+// startTick starts the animation, once.
+func (m *Model) startTick() tea.Cmd {
+	if m.ticking {
+		return nil
+	}
+	m.ticking = true
+	return tick()
 }
 
 // start runs job in the background; its progress and its result come back as messages.
@@ -458,7 +483,7 @@ func (m *Model) start(task, detail string, job func(report lopper.Progress) tea.
 			}
 		})
 	}()
-	return tea.Batch(wait(events), m.spin.Tick)
+	return tea.Batch(wait(events), m.spin.Tick, m.startTick())
 }
 
 func wait(ch chan tea.Msg) tea.Cmd { return func() tea.Msg { return <-ch } }

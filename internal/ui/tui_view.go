@@ -52,9 +52,18 @@ func (m *Model) render() string {
 		return "make the window larger"
 	}
 	keys := m.keys(l, w)
+	top := m.strip(l, w)
+	if top != "" {
+		h--
+		top += "\n"
+	}
+	switch {
+	case m.screen == busyScreen && m.task == "SCAN": // the screen stays visible, the bar runs on top
+		return top + m.base(l, m.back, w, h) + "\n" + keys
+	case m.screen == homeScreen || m.screen == listScreen:
+		return top + m.base(l, m.screen, w, h) + "\n" + keys
+	}
 	switch m.screen {
-	case homeScreen, listScreen:
-		return m.base(l, m.screen, w, h) + "\n" + keys
 	case pageScreen:
 		return m.header(l, w) + "\n" + l.box(frame{title: l.Bold.Render(m.task), lines: strings.Split(m.page.View(), "\n"),
 			w: w, h: h - 2, edge: l.Acc}) + "\n" + keys
@@ -67,7 +76,7 @@ func (m *Model) base(l Look, s screen, w, h int) string {
 	if s == listScreen && m.hasScan {
 		return m.header(l, w) + "\n" + m.listView(l, w, h-5) + "\n" + m.details(l, w)
 	}
-	return m.header(l, w) + "\n\n" + m.home(l, w, h-3)
+	return m.header(l, w) + "\n" + m.overview(l, w) + "\n" + m.home(l, w, h-3)
 }
 
 // overlay puts dialog in the middle of a w×h body.
@@ -94,10 +103,7 @@ func (m *Model) header(l Look, w int) string {
 		badges += " " + l.Badge(true, "Bloom")
 	}
 	sizing := ""
-	if m.sized < m.sizeAll {
-		sizing = l.Yellow.Render(fmt.Sprintf("sizes %d/%d", m.sized, m.sizeAll)) + "  "
-	}
-	right := sizing + badges
+	right := badges
 	need := min(lipgloss.Width(Tilde(m.root)), 24)
 	scope := ""
 	if m.repo != "" {
@@ -217,7 +223,7 @@ func (m *Model) dialog(l Look, w, h int) string {
 		}
 		bw := min(w-8, 60)
 		lines = []string{m.spin.View() + " " + m.detail, "",
-			l.gradBar(m.prog.done, m.prog.total, bw-len(count)) + l.Bold.Render(count), l.Grey.Render(fit(m.prog.label, bw))}
+			l.gradBar(m.prog.done, m.prog.total, bw-len(count), -1) + l.Bold.Render(count), l.Grey.Render(fit(m.prog.label, bw))}
 	case planScreen:
 		lines = m.planLines(l)
 	default:
@@ -274,4 +280,50 @@ func dialogBox(l Look, title string, lines []string, off, w, h int, edge lipglos
 		most = max(most, lipgloss.Width(line))
 	}
 	return l.box(frame{title: title, lines: lines, off: off, w: max(min(most+4, w-4), minWidth-4), h: min(len(lines)+2, h), edge: edge})
+}
+
+// strip is the progress line at the top: the scan, or the measure of the sizes.
+// It is empty when nothing runs.
+func (m *Model) strip(l Look, w int) string {
+	var head, label string
+	done, total := m.sized, m.sizeAll
+	switch {
+	case m.screen == busyScreen && m.task == "SCAN":
+		head, label, done, total = m.spin.View()+" "+l.Acc.Bold(true).Render("SCANNING"), m.prog.label, m.prog.done, m.prog.total
+	case m.sized < m.sizeAll && (m.screen == homeScreen || m.screen == listScreen):
+		head, label = l.Yellow.Render(l.Logo)+" "+l.Yellow.Bold(true).Render("MEASURING"), "sizes on disk"
+	default:
+		return ""
+	}
+	count := fmt.Sprintf(" %d/%d ", done, total)
+	if total == 0 {
+		count = " "
+	}
+	bar := max(w/2, 10)
+	rest := max(w-lipgloss.Width(head)-bar-len(count)-3, 0)
+	return fit(" "+head+" "+l.gradBar(done, total, bar, m.frame%(bar+8))+l.Bold.Render(count)+l.Grey.Render(fit(label, rest)), w)
+}
+
+// overview is one bar over the width: the three groups in proportion, in their colours.
+func (m *Model) overview(l Look, w int) string {
+	if !m.hasScan || len(m.saved.Rows) == 0 || w < minWidth {
+		return ""
+	}
+	total, inner := len(m.saved.Rows), w-2
+	var b strings.Builder
+	b.WriteString(" ")
+	used := 0
+	for g := range groups {
+		n := len(lopper.Of(m.rows(), groups[g].classes))
+		cells := n * inner / total
+		if g == len(groups)-1 {
+			cells = inner - used
+		} else if n > 0 {
+			cells = max(cells, 1)
+		}
+		cells = max(min(cells, inner-used), 0)
+		used += cells
+		b.WriteString(l.group(g).Render(strings.Repeat(l.Full, cells)))
+	}
+	return b.String()
 }

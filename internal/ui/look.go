@@ -108,7 +108,8 @@ func (l Look) Bar(value, max, width int, st lipgloss.Style) string {
 }
 
 // gradBar draws done of total in width cells, the done part in the accent gradient.
-func (l Look) gradBar(done, total, width int) string {
+// A cell at shine (when 0 or more) is lit, for the moving glint.
+func (l Look) gradBar(done, total, width, shine int) string {
 	if width <= 0 {
 		return ""
 	}
@@ -117,8 +118,12 @@ func (l Look) gradBar(done, total, width int) string {
 		full = min(done*width/total, width)
 	}
 	var b strings.Builder
-	for _, c := range lipgloss.Blend1D(width, l.Grad[0], l.Grad[1])[:full] {
-		b.WriteString(lipgloss.NewStyle().Foreground(c).Render(l.Full))
+	for i, c := range lipgloss.Blend1D(width, l.Grad[0], l.Grad[1])[:full] {
+		st := lipgloss.NewStyle().Foreground(c)
+		if d := i - shine; shine >= 0 && d <= 0 && d > -4 {
+			st = st.Foreground(lipgloss.Lighten(c, 0.2*float64(4+d))).Bold(true)
+		}
+		b.WriteString(st.Render(l.Full))
 	}
 	return b.String() + l.Faint.Render(strings.Repeat(l.Empty, width-full))
 }
