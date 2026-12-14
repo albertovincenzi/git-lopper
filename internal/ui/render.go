@@ -34,9 +34,10 @@ Classes:
   KEEP    changes, unpushed commits, a rebase in progress, or locked  (never cleaned)
   REVIEW  open PR, no PR, never pushed, or commits only here          (never cleaned)
 
-Safety: never uses --force and never deletes branches. Skips worktrees that a
-running process uses, active Bloom workspaces, and worktrees that hold another
-repository. Checks every worktree again right before it removes it.
+Safety: never deletes branches, and uses --force only for a HAS YOUR WORK worktree
+that you select in the app. Skips worktrees that a running process uses, active
+Bloom workspaces, and worktrees that hold another repository. Checks every
+worktree again right before it removes it.
 
 Environment: LOPPER_DEPTH, LOPPER_CACHE_DIR, LOPPER_BLOOM_DB, LOPPER_BLOOM_DIR, NO_COLOR
 `, version)

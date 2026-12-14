@@ -51,12 +51,16 @@ func Decide(wanted []Class, r Row, g Guards) (Action, string) {
 }
 
 // accepts reports whether a worktree that the scan found in class was, and that
-// is in class now right before the removal, may go. KEEP never goes. A REVIEW
-// worktree goes only when REVIEW is wanted (the user picked it), also when it
-// has become cleanable since. Any other worktree goes only when its class now is
-// wanted, and never when it has become REVIEW.
+// is in class now right before the removal, may go. A KEEP worktree goes only
+// when KEEP is wanted (the user picked it, with its work), whatever its class now.
+// No other worktree goes when it has become KEEP. A REVIEW worktree goes only
+// when REVIEW is wanted (the user picked it), also when it has become cleanable
+// since. Any other worktree goes only when its class now is wanted, and never
+// when it has become REVIEW.
 func accepts(wanted []Class, was, now Class) bool {
 	switch {
+	case was == Keep:
+		return slices.Contains(wanted, Keep)
 	case now == Keep:
 		return false
 	case was == Review:
@@ -153,7 +157,12 @@ func RunPlan(wanted []Class, steps []Step, g Guards, log io.Writer, report Progr
 			continue
 		}
 		// also for a missing folder: unlike `worktree prune`, it drops only this entry
-		cmd := exec.Command("git", "-C", s.Row.Repo, "worktree", "remove", s.Row.Path)
+		args := []string{"-C", s.Row.Repo, "worktree", "remove"}
+		if s.Row.Class == Keep {
+			// the user picked it with its work; the second --force also removes a locked one
+			args = append(args, "--force", "--force")
+		}
+		cmd := exec.Command("git", append(args, s.Row.Path)...)
 		cmd.Env = append(os.Environ(), "LC_ALL=C")
 		out, err := cmd.CombinedOutput()
 		_, _ = log.Write(out)

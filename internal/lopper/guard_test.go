@@ -1,7 +1,9 @@
 package lopper
 
 import (
+	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -71,6 +73,7 @@ func TestInspectUnreadableIsNotMissing(t *testing.T) {
 
 func TestAccepts(t *testing.T) {
 	user := append([]Class{Review}, Cleanable...) // the app, with REVIEW worktrees picked
+	withKeep := append([]Class{Keep}, user...)    // and with KEEP worktrees picked
 	tests := []struct {
 		name      string
 		wanted    []Class
@@ -85,7 +88,10 @@ func TestAccepts(t *testing.T) {
 		{"REVIEW picked, still REVIEW", user, Review, Review, true},
 		{"REVIEW picked, now LIKELY", user, Review, Likely, true},
 		{"REVIEW picked, now KEEP", user, Review, Keep, false},
-		{"KEEP asked for by mistake", []Class{Keep}, Keep, Keep, false},
+		{"KEEP not picked", user, Keep, Keep, false},
+		{"KEEP picked, still KEEP", withKeep, Keep, Keep, true},
+		{"KEEP picked, now SAFE", withKeep, Keep, Safe, true},
+		{"SAFE became KEEP, KEEP picked elsewhere", withKeep, Safe, Keep, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -93,6 +99,40 @@ func TestAccepts(t *testing.T) {
 				t.Errorf("accepts(%v, %s, %s) = %v, want %v", tt.wanted, tt.was, tt.now, got, tt.wantMayGo)
 			}
 		})
+	}
+}
+
+// TestRunPlanForcesOnlyKeep removes a picked KEEP worktree with its changes, and
+// skips a SAFE one that has changes since the scan.
+func TestRunPlanForcesOnlyKeep(t *testing.T) {
+	dir := t.TempDir()
+	repo := filepath.Join(dir, "repo")
+	run := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	if err := os.MkdirAll(repo, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run("init", "-q", "-b", "main")
+	run("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
+	var steps []Step
+	for _, c := range []Class{Keep, Safe} {
+		wt := filepath.Join(dir, string(c))
+		run("worktree", "add", "-q", "-b", string(c), wt)
+		if err := os.WriteFile(filepath.Join(wt, "work.txt"), []byte("work"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		steps = append(steps, Step{Action: Remove, Row: Row{Class: c, Repo: repo, Path: wt, Branch: string(c), Base: "main"}})
+	}
+	run("worktree", "lock", steps[0].Row.Path)
+
+	res := RunPlan(append([]Class{Keep}, Cleanable...), steps, Guards{}, io.Discard, nil)
+
+	if res.Done != 1 || res.Skipped != 1 || missing(steps[1].Row.Path) || !missing(steps[0].Row.Path) {
+		t.Fatalf("got %+v; want the locked, changed KEEP worktree removed and the changed SAFE one kept", res)
 	}
 }
 

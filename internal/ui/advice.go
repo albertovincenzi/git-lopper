@@ -14,7 +14,7 @@ import (
 const (
 	readyGroup  = iota // PRUNE, SAFE, LIKELY: selected for the clean
 	decideGroup        // REVIEW: the user selects them one by one
-	workGroup          // KEEP: never removed
+	workGroup          // KEEP: the user selects them one by one; removed with --force
 )
 
 type group struct {
@@ -27,7 +27,8 @@ var groups = [3]group{
 		"The branches stay, and git refuses to remove a worktree with changed files.", lopper.Cleanable},
 	{"NEEDS YOUR DECISION", "Their commits are safe in a branch, but you may still use them. " +
 		"Select the ones you do not need.", []lopper.Class{lopper.Review}},
-	{"HAS YOUR WORK", "Changes, commits or operations that exist only here. git lopper never removes them.",
+	{"HAS YOUR WORK", "Changes, commits or operations that exist only here. " +
+		"Select one only if you do not need its work: the clean deletes it with --force.",
 		[]lopper.Class{lopper.Keep}},
 }
 

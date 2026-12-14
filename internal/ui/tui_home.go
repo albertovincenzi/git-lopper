@@ -116,8 +116,7 @@ func (m *Model) cardKeys(l Look, g int) string {
 		}
 		return l.Key(k, what)
 	}
-	switch g {
-	case readyGroup:
+	if g == readyGroup {
 		in := 0
 		for _, r := range lopper.Of(m.rows(), lopper.Cleanable) {
 			if m.isIn(r) {
@@ -129,18 +128,17 @@ func (m *Model) cardKeys(l Look, g int) string {
 			keys += l.Grey.Render(fmt.Sprintf("   %d kept out", out))
 		}
 		return keys
-	case decideGroup:
-		if n := len(m.chosenRows()); n > 0 {
-			return key(l.Enter, "see the list") + l.Grey.Render(fmt.Sprintf("   %d selected for the clean", n))
-		}
-		return key(l.Enter, "see the list and select")
 	}
-	return key(l.Enter, "see the list")
+	if n := len(m.chosenRows(g)); n > 0 {
+		return key(l.Enter, "see the list") + l.Grey.Render(fmt.Sprintf("   %d selected for the clean", n))
+	}
+	return key(l.Enter, "see the list and select")
 }
 
-func (m *Model) chosenRows() []lopper.Row {
+// chosenRows are the worktrees of group g that the user put in the clean.
+func (m *Model) chosenRows(g int) []lopper.Row {
 	var rows []lopper.Row
-	for _, r := range lopper.Of(m.rows(), []lopper.Class{lopper.Review}) {
+	for _, r := range lopper.Of(m.rows(), groups[g].classes) {
 		if m.chosen[r.Path] {
 			rows = append(rows, r)
 		}

@@ -44,7 +44,7 @@ type Model struct {
 	query    string
 	typing   bool            // the keys go to the search
 	excluded map[string]bool // READY worktrees taken out of the clean
-	chosen   map[string]bool // REVIEW worktrees put in the clean
+	chosen   map[string]bool // REVIEW and KEEP worktrees put in the clean
 	flash    string          // a hint in place of the keys, until the next key
 	repo     string          // the repository in view, or "" for all
 	repoCur  int             // the cursor of the repository dialog
@@ -356,10 +356,8 @@ func (m *Model) toggle() {
 	switch m.group {
 	case readyGroup:
 		m.excluded[r.Path] = !m.excluded[r.Path]
-	case decideGroup:
-		m.chosen[r.Path] = !m.chosen[r.Path]
 	default:
-		m.flash = "this worktree has your work: " + adviceFor(r.Reason).todo
+		m.chosen[r.Path] = !m.chosen[r.Path]
 	}
 }
 
@@ -381,7 +379,7 @@ func (m *Model) toggleAll() {
 func (m *Model) selection() []lopper.Row {
 	var rows []lopper.Row
 	for _, r := range m.rows() {
-		if g := groupOf(r.Class); g == readyGroup && !m.excluded[r.Path] || g == decideGroup && m.chosen[r.Path] {
+		if g := groupOf(r.Class); g == readyGroup && !m.excluded[r.Path] || g != readyGroup && m.chosen[r.Path] {
 			rows = append(rows, r)
 		}
 	}
@@ -403,12 +401,14 @@ func (m *Model) clean() tea.Cmd {
 	return nil
 }
 
-// wantedFor gives the classes that a clean of rows may remove: REVIEW only
-// when the user selected a REVIEW worktree.
+// wantedFor gives the classes that a clean of rows may remove: REVIEW or KEEP
+// only when the user selected a worktree of that class.
 func wantedFor(rows []lopper.Row) []lopper.Class {
 	wanted := slices.Clone(lopper.Cleanable)
-	if slices.ContainsFunc(rows, func(r lopper.Row) bool { return r.Class == lopper.Review }) {
-		wanted = append(wanted, lopper.Review)
+	for _, c := range []lopper.Class{lopper.Review, lopper.Keep} {
+		if slices.ContainsFunc(rows, func(r lopper.Row) bool { return r.Class == c }) {
+			wanted = append(wanted, c)
+		}
 	}
 	return wanted
 }

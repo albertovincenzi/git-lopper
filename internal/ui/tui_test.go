@@ -102,10 +102,14 @@ func TestTUISelection(t *testing.T) {
 	if len(sel) != 3 || !slices.Contains(wantedFor(sel), lopper.Review) || slices.Contains(wantedFor(sel), lopper.Keep) {
 		t.Fatalf("after space on a REVIEW worktree: %d selected, wanted %v", len(sel), wantedFor(sel))
 	}
-	press(m, "tab") // HAS YOUR WORK: space never selects
+	press(m, "tab") // HAS YOUR WORK: space selects, and the plan warns
 	press(m, "space")
-	if len(m.selection()) != 3 || !strings.Contains(m.flash, "has your work") {
-		t.Fatalf("space on a KEEP worktree: flash %q, %d selected", m.flash, len(m.selection()))
+	if sel := m.selection(); len(sel) != 4 || !slices.Contains(wantedFor(sel), lopper.Keep) {
+		t.Fatalf("after space on a KEEP worktree: %d selected, wanted %v", len(sel), wantedFor(sel))
+	}
+	m.steps, m.screen = []lopper.Step{{Action: lopper.Remove, Row: m.saved.Rows[3]}}, planScreen
+	if out := screenText(m); !strings.Contains(out, "1 of them have your work: --force deletes it") {
+		t.Fatalf("the plan does not warn about the KEEP worktree:\n%s", out)
 	}
 	if slices.Contains(wantedFor(m.saved.Rows[:2]), lopper.Review) {
 		t.Fatal("without a REVIEW worktree, the clean may remove REVIEW")

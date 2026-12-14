@@ -37,8 +37,8 @@ remove — after it checks each one again.
 │ ⏎ see the list and select                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────╯
 ╭─ 3  HAS YOUR WORK ─────────────────────────────────────────────────── 8 · 56 KB ─╮
-│ Changes, commits or operations that exist only here. git lopper never removes    │
-│ them.                                                                            │
+│ Changes, commits or operations that exist only here. Select one only if you do   │
+│ not need its work: the clean deletes it with --force.                            │
 │                                                                                  │
 │    2  changed files          commit, stash or discard                            │
 │    2  commits only here      put them on a branch                                │
@@ -46,7 +46,7 @@ remove — after it checks each one again.
 │    1  rebase or merge        finish or abort it                                  │
 │    1  unpushed commits       push the branch                                     │
 │                                                                                  │
-│ ⏎ see the list                                                                   │
+│ ⏎ see the list and select                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────╯
  ↑↓ group  ⏎ open  c remove 8  r repo  s scan  f fast scan  ? help  q quit
 ```
@@ -55,8 +55,9 @@ remove — after it checks each one again.
   with linked worktrees, including the one around the current folder.
 - **Knows about squash merges.** It asks GitHub (through `gh`) for the PR state, so a
   branch that was squash-merged is not reported as unmerged work.
-- **Safe by design.** No `--force`, no branch deletion, a plan before every removal and a
-  fresh check of each worktree right before it goes. See [Safety](#safety).
+- **Safe by design.** No branch deletion, `--force` only for a worktree with work that you
+  select yourself, a plan before every removal and a fresh check of each worktree right
+  before it goes. See [Safety](#safety).
 - **Tells you what to do.** The terminal app puts the worktrees in three groups (ready to
   remove, needs your decision, has your work), with the size on disk, the age and the next
   step for each one. For scripts: `scan`, `list` and `clean` with `--tsv`, `--dry-run` and
@@ -74,14 +75,15 @@ git lopper       # open the app
 
 1. Press `s` to scan. The scan reads every worktree below the folder and changes nothing.
 2. Read the three groups. **Ready to remove** is selected for you. **Needs your decision**
-   is not: open it and select the worktrees you do not need. **Has your work** is never
-   removed; its list tells you how to save the work.
+   is not: open it and select the worktrees you do not need. **Has your work** is not
+   selected either; its list tells you how to save the work. Select one there only if you
+   do not need its work: the clean removes it with `--force`.
 3. Press `⏎` to see a list, with the size and the age of each worktree. Press `space` to
    keep a worktree out of the clean, or to select it.
 4. Press `c`. You see the plan and the space it frees. Press `y` to remove.
 
-The branches stay. `git lopper` never uses `--force`, and it checks each worktree again
-right before it removes it. From a script: `git lopper scan`, then
+The branches stay. `git lopper` uses `--force` only for a **Has your work** worktree that
+you select, and it checks each worktree again right before it removes it. From a script: `git lopper scan`, then
 `git lopper clean SAFE LIKELY --dry-run`.
 
 ## Install
@@ -131,7 +133,8 @@ The home screen shows three groups, with their size on disk and what to do:
 - **Ready to remove** (`PRUNE`, `SAFE`, `LIKELY`): all selected. Keep one out with `space`.
 - **Needs your decision** (`REVIEW`): none selected. Select the ones you do not need with
   `space`, one by one.
-- **Has your work** (`KEEP`): never removed. The list says how to save the work.
+- **Has your work** (`KEEP`): none selected. The list says how to save the work. Select one
+  with `space` only if you do not need its work: the clean removes it with `--force`.
 
 | Key | Action |
 | --- | --- |
@@ -212,7 +215,7 @@ upgrade. Then ask the agent, for example: "which worktrees in ~/code can I remov
 | `PRUNE` | The folder is gone; only git's metadata is left. | `git worktree remove` on that entry only |
 | `SAFE` | No changes, and `HEAD` is already in the default branch. | `git worktree remove` |
 | `LIKELY` | No changes, no unpushed commits, `HEAD` is on a remote branch or in the PR, and the PR is merged or closed, or the remote branch was deleted (typical after a squash merge). | `git worktree remove` |
-| `KEEP` | Uncommitted changes, edits that `git status` hides (`assume-unchanged`, `skip-worktree`), unpushed commits, a rebase, merge or bisect in progress, or a locked worktree, or a detached `HEAD` whose commits no branch or tag contains. A missing folder is `KEEP` too when the entry is locked, or when its detached `HEAD` is the only reference to its commits. | never |
+| `KEEP` | Uncommitted changes, edits that `git status` hides (`assume-unchanged`, `skip-worktree`), unpushed commits, a rebase, merge or bisect in progress, or a locked worktree, or a detached `HEAD` whose commits no branch or tag contains. A missing folder is `KEEP` too when the entry is locked, or when its detached `HEAD` is the only reference to its commits. | only in the app, when you select it: `git worktree remove --force --force`, which deletes the work; `clean KEEP` is refused |
 | `REVIEW` | An open PR, no PR, never pushed, a detached `HEAD`, or a merged PR / deleted remote branch with commits that exist only in this worktree. | only in the app, when you select it; `clean REVIEW` is refused |
 
 The default branch is `origin/HEAD` (or the first of `main`, `master`, `develop`, `trunk`
@@ -222,14 +225,17 @@ logged in, or when `gh pr list` fails, the PR state is unknown, so fewer worktre
 
 A folder on a disk that is not mounted looks like a missing folder, so its worktree is
 `PRUNE`. Lock such worktrees with `git worktree lock`: `git lopper` never touches a
-locked one.
+locked one, unless you select it in **Has your work**.
 
 ## Safety
 
 `git lopper` removes worktree folders, so it is careful about it:
 
-- **It never uses `--force`.** git itself refuses a worktree with changes, untracked
-  files or a lock, and `git lopper` reports the refusal.
+- **It uses `--force` only when you ask.** For the other worktrees, git itself refuses a
+  worktree with changes, untracked files or a lock, and `git lopper` reports the refusal.
+  A **Has your work** worktree that you select in the app goes with
+  `git worktree remove --force --force`: its changes and its lock go with it. Its branch
+  stays.
 - **It never deletes branches.** Commits stay reachable from their branch after the
   worktree is removed.
 - **It checks every worktree again right before it removes it.** If the worktree changed

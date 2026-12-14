@@ -59,10 +59,8 @@ func (m *Model) isIn(r lopper.Row) bool {
 	switch groupOf(r.Class) {
 	case readyGroup:
 		return !m.excluded[r.Path]
-	case decideGroup:
-		return m.chosen[r.Path]
 	}
-	return false
+	return m.chosen[r.Path]
 }
 
 // sizeText is the size of rows on disk; "…" marks a sum that still grows.
@@ -87,11 +85,8 @@ func (m *Model) sizeText(rows []lopper.Row) string {
 func (m *Model) listView(l Look, w, h int) string {
 	g, st := groups[m.group], l.group(m.group)
 	all, rows := lopper.Of(m.rows(), g.classes), m.visible()
-	count := fmt.Sprintf("%d · %s", len(all), m.sizeText(all))
-	if m.group != workGroup {
-		in := slices.DeleteFunc(slices.Clone(all), func(r lopper.Row) bool { return !m.isIn(r) })
-		count = fmt.Sprintf("%d of %d selected · %s", len(in), len(all), m.sizeText(in))
-	}
+	in := slices.DeleteFunc(slices.Clone(all), func(r lopper.Row) bool { return !m.isIn(r) })
+	count := fmt.Sprintf("%d of %d selected · %s", len(in), len(all), m.sizeText(in))
 	f := frame{title: st.Bold(true).Render(g.title) + l.Grey.Render(" · "+count), badge: l.Grey.Render(sortNames[m.sortBy]),
 		w: w, h: h, edge: st, heavy: true}
 	if m.typing || m.query != "" {
@@ -153,12 +148,9 @@ func (m *Model) listLines(l Look, rows []lopper.Row, iw int) (lines []string, at
 			}
 			return st.Render(s)
 		}
-		mark, markSt, text := " ", l.group(m.group).Bold(true), l.Text
-		if m.group != workGroup {
-			mark = l.On
-			if !in {
-				mark, markSt = l.Off, l.Faint
-			}
+		mark, markSt, text := l.On, l.group(m.group).Bold(true), l.Text
+		if !in {
+			mark, markSt = l.Off, l.Faint
 		}
 		if !in && m.group == readyGroup {
 			text = l.Faint // kept out of the clean
@@ -194,8 +186,10 @@ func (m *Model) details(l Look, w int) string {
 		r.Class, r.Branch, r.Base, r.Upstream, r.PR, r.LastCommit)
 	var hint string
 	switch in := m.isIn(r); {
+	case m.group == workGroup && in:
+		hint = " · selected: the clean deletes its work too · space: unselect it"
 	case m.group == workGroup:
-		hint = " · git lopper never removes it"
+		hint = " · space: select it; the clean deletes its work too"
 	case m.group == readyGroup && in:
 		hint = " · space: keep it out of the clean"
 	case m.group == readyGroup:

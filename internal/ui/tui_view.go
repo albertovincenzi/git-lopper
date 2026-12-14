@@ -164,7 +164,7 @@ func (m *Model) keys(l Look, w int) string {
 			hints = []keyHint{{key: "type", what: "to search"}, {key: l.Enter, what: "done"}, {key: "esc", what: "clear"}}
 			break
 		}
-		hints = []keyHint{{key: l.UpDown, what: "move"}, {key: "space", what: "select", off: m.group == workGroup},
+		hints = []keyHint{{key: l.UpDown, what: "move"}, {key: "space", what: "select"},
 			{key: "a", what: "all", off: m.group != readyGroup}, {key: "/", what: "search"}, {key: "s", what: "sort"}, {key: "r", what: "repo"},
 			{key: "c", what: removeN, off: selected == 0}, {key: "esc", what: "back"}, {key: "?", what: "help"}}
 	case busyScreen:
@@ -243,12 +243,15 @@ func (m *Model) planLines(l Look) []string {
 		lines = append(lines, strings.TrimPrefix(strings.TrimRight(line, "\n"), "  "))
 	}
 	var going []string
-	picked := 0
+	picked, work := 0, 0
 	for _, s := range m.steps {
 		if s.Action != lopper.Skip {
 			going = append(going, s.Row.Path)
-			if s.Row.Class == lopper.Review {
+			switch s.Row.Class {
+			case lopper.Review:
 				picked++
+			case lopper.Keep:
+				work++
 			}
 		}
 	}
@@ -259,10 +262,15 @@ func (m *Model) planLines(l Look) []string {
 	if picked > 0 {
 		lines = append(lines, "  "+l.Yellow.Render(fmt.Sprintf("%d of them you selected in NEEDS YOUR DECISION", picked)))
 	}
+	safety := "never --force"
+	if work > 0 {
+		lines = append(lines, "  "+l.Red.Bold(true).Render(fmt.Sprintf("%d of them have your work: --force deletes it", work)))
+		safety = "--force only for HAS YOUR WORK"
+	}
 	if m.repo != "" {
 		lines = append(lines, "  "+l.Acc.Render("only in "+m.repoName(m.repo)))
 	}
-	lines = append(lines, "  "+l.Faint.Render("never --force · branches stay · each worktree is checked again"), "")
+	lines = append(lines, "  "+l.Faint.Render(safety+" · branches stay · each worktree is checked again"), "")
 	if todo := lopper.Todo(m.steps); todo > 0 {
 		lines = append(lines, "  "+l.Red.Bold(true).Reverse(true).Render(" y ")+" "+l.Red.Render(fmt.Sprintf("remove %d", todo))+
 			"   "+l.Key("v", "view plan")+"   "+l.Key("esc", "back"))
