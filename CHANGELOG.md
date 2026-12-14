@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [2.5.0] - 2026-12-14
+
+### Changed
+
+- In the app, a worktree in **Has your work** (`KEEP`) can be selected with `space`, one by
+  one. The clean removes it with `git worktree remove --force --force`: its changes and
+  its lock go with it, and its branch stays. The plan warns in red. A worktree that became
+  `KEEP` after the scan is still skipped, and `clean KEEP` is still refused.
+
 ## [2.4.0] - 2026-12-03
 
 ### Changed
@@ -88,6 +97,7 @@ Version 1 was a bash script. Version 2 is a rewrite in Go.
 - Go unit tests, bats end-to-end tests on real throwaway repositories, CI on Ubuntu
   and macOS.
 
+[2.5.0]: https://github.com/albertovincenzi/git-lopper/releases/tag/v2.5.0
 [2.4.0]: https://github.com/albertovincenzi/git-lopper/releases/tag/v2.4.0
 [2.3.0]: https://github.com/albertovincenzi/git-lopper/releases/tag/v2.3.0
 [2.2.0]: https://github.com/albertovincenzi/git-lopper/releases/tag/v2.2.0
